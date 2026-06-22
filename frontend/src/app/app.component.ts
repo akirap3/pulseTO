@@ -49,7 +49,8 @@ export class AppComponent implements OnInit, AfterViewInit {
     this.map = L.map('map', {
       center: [43.662, -79.385],
       zoom: 12,
-      zoomControl: false
+      zoomControl: false,
+      attributionControl: false
     });
 
     // Dark Tiles

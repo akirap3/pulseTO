@@ -98,6 +98,10 @@ body {
   font-family: var(--font-sans) !important;
 }
 
+.leaflet-interactive:focus {
+  outline: none !important;
+}
+
 .leaflet-bar {
   border: 1px solid var(--card-border) !important;
   box-shadow: none !important;
