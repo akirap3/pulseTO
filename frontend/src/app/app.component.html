@@ -1,0 +1,268 @@
+<div class="app-container">
+  <!-- Header -->
+  <header class="app-header">
+    <div class="logo-area">
+      <div class="pulse-dot"></div>
+      <h1 class="logo-title">pulse<span>TO</span></h1>
+    </div>
+    <div class="header-right">
+      <p class="app-subtitle">Toronto Neighborhood Liveability & Safety Analytics</p>
+      <button class="theme-toggle-btn" (click)="toggleTheme()" title="Toggle Theme">
+        <!-- Sun Icon (for dark mode) -->
+        <svg *ngIf="isDarkMode" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="5"></circle>
+          <line x1="12" y1="1" x2="12" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="23"></line>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+          <line x1="1" y1="12" x2="3" y2="12"></line>
+          <line x1="21" y1="12" x2="23" y2="12"></line>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+        <!-- Moon Icon (for light mode) -->
+        <svg *ngIf="!isDarkMode" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Grid Layout -->
+  <div class="dashboard-grid">
+    
+    <!-- LEFT PANEL: Sliders & Rankings -->
+    <aside class="panel-left">
+      <!-- Weight Config Card -->
+      <div class="glass-card config-card">
+        <h2 class="section-title">Priority Weights</h2>
+        <p class="section-desc">Adjust priority levels to customize safety & liveability rankings.</p>
+        
+        <div class="sliders-list">
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="slider-label"><i class="dot safety-dot"></i>Safety</span>
+              <span class="slider-val">{{safetyWeight}}%</span>
+            </div>
+            <input type="range" min="0" max="100" [(ngModel)]="safetyWeight" (change)="loadRankings()" class="range-slider">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="slider-label"><i class="dot transit-dot"></i>Transit & Commute</span>
+              <span class="slider-val">{{transitWeight}}%</span>
+            </div>
+            <input type="range" min="0" max="100" [(ngModel)]="transitWeight" (change)="loadRankings()" class="range-slider">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="slider-label"><i class="dot education-dot"></i>Education & Schools</span>
+              <span class="slider-val">{{educationWeight}}%</span>
+            </div>
+            <input type="range" min="0" max="100" [(ngModel)]="educationWeight" (change)="loadRankings()" class="range-slider">
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <span class="slider-label"><i class="dot life-dot"></i>Life Skills & Assets</span>
+              <span class="slider-val">{{lifeSkillsWeight}}%</span>
+            </div>
+            <input type="range" min="0" max="100" [(ngModel)]="lifeSkillsWeight" (change)="loadRankings()" class="range-slider">
+          </div>
+        </div>
+      </div>
+
+      <!-- Rankings List Card -->
+      <div class="glass-card list-card">
+        <div class="list-header">
+          <h2 class="section-title">Neighborhoods</h2>
+          <span class="badge">{{filteredNeighborhoods.length}} Areas</span>
+        </div>
+        
+        <div class="search-box">
+          <input type="text" placeholder="Search neighborhood..." [(ngModel)]="searchTerm" (input)="applyFilter()" class="search-input">
+        </div>
+
+        <div class="list-container" [class.loading-fade]="loading">
+          <div *ngIf="loading && filteredNeighborhoods.length === 0" class="spinner-container">
+            <div class="spinner"></div>
+          </div>
+          
+          <div *ngFor="let item of filteredNeighborhoods" 
+               class="ranking-item" 
+               [class.active]="selectedNeighborhood?.id === item.id"
+               (click)="selectNeighborhood(item.id)">
+            <div class="ranking-info">
+              <span class="ranking-name">{{item.name}}</span>
+              <span class="ranking-num">#{{item.number}}</span>
+            </div>
+            <div class="ranking-score-badge" [ngClass]="getScoreColorClass(item.customOverallScore)">
+              {{item.customOverallScore}}
+            </div>
+          </div>
+
+          <div *ngIf="filteredNeighborhoods.length === 0 && !loading" class="empty-state">
+            No neighborhoods match search.
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER PANEL: Leaflet Map -->
+    <main class="panel-center">
+      <div class="map-card">
+        <div id="map" class="map-element"></div>
+        <div class="map-legend">
+          <span class="legend-title">Liveability Score</span>
+          <div class="legend-scale">
+            <span class="scale-box" style="background:#ef4444;"></span>
+            <span class="scale-box" style="background:#f59e0b;"></span>
+            <span class="scale-box" style="background:#fbbf24;"></span>
+            <span class="scale-box" style="background:#34d399;"></span>
+            <span class="scale-box" style="background:#00ff87;"></span>
+          </div>
+          <div class="legend-labels">
+            <span>Low</span>
+            <span>High</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL: Detailed Dashboard Cards -->
+    <section class="panel-right">
+      <div *ngIf="!selectedNeighborhood" class="glass-card select-empty-card">
+        <div class="empty-icon-pulse">
+          <svg viewBox="0 0 24 24" width="36" height="36" stroke="currentColor" stroke-width="1.5" fill="none">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+          </svg>
+        </div>
+        <h3>Select a Neighborhood</h3>
+        <p>Click on any region on the map or select from the list to view granular safety metrics, housing costs, school info, and AI-powered recommendations.</p>
+      </div>
+
+      <div *ngIf="selectedNeighborhood" class="detail-container" [class.loading-fade]="loadingDetail">
+        
+        <!-- Score Overview Card -->
+        <div class="glass-card detail-card main-detail-card">
+          <div class="detail-header">
+            <div>
+              <h2 class="detail-title">{{selectedNeighborhood.name}}</h2>
+              <span class="detail-subtitle">Planning Area #{{selectedNeighborhood.number}}</span>
+            </div>
+            <div class="overall-score-circle">
+              <span class="score-circle-val">{{selectedNeighborhood.overallScore}}</span>
+              <span class="score-circle-lbl">Overall</span>
+            </div>
+          </div>
+
+          <!-- Scores Breakdown Progress Bars -->
+          <div class="score-bars">
+            <h3 class="card-subsection-title">Liveability Breakdown</h3>
+            
+            <div class="bar-group">
+              <div class="bar-header">
+                <span>Safety</span>
+                <span class="bar-val" style="color:var(--color-safety)">{{selectedNeighborhood.safetyScore}}/100</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" [style.width.%]="selectedNeighborhood.safetyScore" style="background:var(--color-safety)"></div>
+              </div>
+            </div>
+
+            <div class="bar-group">
+              <div class="bar-header">
+                <span>Transit & Mobility</span>
+                <span class="bar-val" style="color:var(--color-transit)">{{selectedNeighborhood.transitScore}}/100</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" [style.width.%]="selectedNeighborhood.transitScore" style="background:var(--color-transit)"></div>
+              </div>
+            </div>
+
+            <div class="bar-group">
+              <div class="bar-header">
+                <span>Education</span>
+                <span class="bar-val" style="color:var(--color-education)">{{selectedNeighborhood.educationScore}}/100</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" [style.width.%]="selectedNeighborhood.educationScore" style="background:var(--color-education)"></div>
+              </div>
+            </div>
+
+            <div class="bar-group">
+              <div class="bar-header">
+                <span>Life Skills & Amenities</span>
+                <span class="bar-val" style="color:var(--color-life-skills)">{{selectedNeighborhood.lifeSkillsScore}}/100</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" [style.width.%]="selectedNeighborhood.lifeSkillsScore" style="background:var(--color-life-skills)"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Demographics & Housing Info -->
+        <div class="glass-card detail-card demo-card">
+          <h3 class="card-subsection-title">Demographics & Housing</h3>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span class="stat-lbl">Population</span>
+              <span class="stat-val">{{selectedNeighborhood.population | number}}</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-lbl">Avg Income</span>
+              <span class="stat-val">${{selectedNeighborhood.averageIncome | number}}</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-lbl">Avg Monthly Rent</span>
+              <span class="stat-val">${{selectedNeighborhood.averageRent | number}}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Guidance / Safety Analysis -->
+        <div class="glass-card detail-card ai-card">
+          <h3 class="card-subsection-title ai-title-gradient">
+            <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" class="ai-icon">
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+            AI Liveability Analysis
+          </h3>
+          <p class="ai-text">{{selectedNeighborhood.aiSummary}}</p>
+        </div>
+
+        <!-- Crime Statistics Breakdown -->
+        <div class="glass-card detail-card crime-card" *ngIf="selectedNeighborhood.crimeStatistics && selectedNeighborhood.crimeStatistics.length > 0">
+          <h3 class="card-subsection-title">Safety Metric details (Rates/100k)</h3>
+          <div class="crime-list">
+            <div *ngFor="let crime of selectedNeighborhood.crimeStatistics" class="crime-item">
+              <div class="crime-info-row">
+                <span class="crime-type">{{crime.crimeType}}</span>
+                <span class="crime-rate">{{crime.ratePer100k | number:'1.0-1'}} / 100k</span>
+              </div>
+              <div class="crime-mini-track">
+                <!-- Use max cap 1000 for relative comparison bar width -->
+                <div class="crime-mini-fill" [style.width.%]="(crime.ratePer100k / 1000) * 100"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Amenities Checklist -->
+        <div class="glass-card detail-card amenity-card" *ngIf="selectedNeighborhood.amenities && selectedNeighborhood.amenities.length > 0">
+          <h3 class="card-subsection-title">Local Assets & Amenities</h3>
+          <div class="amenities-tags">
+            <span *ngFor="let am of selectedNeighborhood.amenities" class="amenity-tag" [attr.data-type]="am.type">
+              <span class="amenity-dot"></span>
+              {{am.name}}
+            </span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </div>
+</div>
