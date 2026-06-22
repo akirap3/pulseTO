@@ -36,3 +36,8 @@ appsettings.json.user
 !.vscode/extensions.json
 !.vscode/launch.json
 !.vscode/tasks.json
+
+# Agent Customizations cache and logs
+.agents/**/cache/
+.agents/**/*.log
+.agents/temp/
