@@ -25,6 +25,7 @@ export class AppComponent implements OnInit, AfterViewInit {
   neighborhoods: RankedNeighborhood[] = [];
   filteredNeighborhoods: RankedNeighborhood[] = [];
   selectedNeighborhood: Neighborhood | null = null;
+  activeDetailNeighborhood: Neighborhood | null = null;
   searchTerm = '';
   loading = false;
   loadingDetail = false;
@@ -46,21 +47,32 @@ export class AppComponent implements OnInit, AfterViewInit {
   }
 
   private initMap() {
+    const torontoBounds = L.latLngBounds(
+      L.latLng(43.38, -79.95), // Southwest corner (expanded)
+      L.latLng(44.02, -78.80)  // Northeast corner (expanded)
+    );
+
     this.map = L.map('map', {
-      center: [43.662, -79.385],
-      zoom: 12,
+      center: [43.71, -79.38],
+      zoom: 11,
+      minZoom: 11,
+      maxZoom: 16,
+      maxBounds: torontoBounds,
+      maxBoundsViscosity: 1.0,
       zoomControl: false,
       attributionControl: false
     });
 
     // Dark Tiles
     this.darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      bounds: torontoBounds
     });
 
     // Light Minimal Tiles (CartoDB Positron)
     this.lightTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      bounds: torontoBounds
     });
 
     // Default to dark tiles
@@ -123,6 +135,7 @@ export class AppComponent implements OnInit, AfterViewInit {
     this.neighborhoodService.getNeighborhood(id).subscribe({
       next: (data) => {
         this.selectedNeighborhood = data;
+        this.activeDetailNeighborhood = data;
         this.loadingDetail = false;
         this.focusMapOnNeighborhood(data);
       },
@@ -133,12 +146,41 @@ export class AppComponent implements OnInit, AfterViewInit {
     });
   }
 
+  onNeighborhoodSelect(id: string | null) {
+    if (id && id !== 'null') {
+      this.selectNeighborhood(id);
+    } else {
+      this.closeDetail();
+    }
+  }
+
+  closeDetail() {
+    this.selectedNeighborhood = null;
+    this.resetMapHighlight();
+  }
+
+  private resetMapHighlight() {
+    if (!this.geoJsonLayer) return;
+    this.geoJsonLayer.eachLayer((layer: any) => {
+      const score = layer.feature.properties.score;
+      layer.setStyle({
+        weight: 1,
+        color: this.isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(28,27,24,0.08)',
+        fillOpacity: 0.35,
+        fillColor: this.getColorForScore(score)
+      });
+    });
+  }
+
   private focusMapOnNeighborhood(nh: Neighborhood) {
     try {
       const geom = JSON.parse(nh.geometryJson);
       const tempLayer = L.geoJSON(geom);
+      
+      const isMobile = window.innerWidth <= 768;
       this.map.fitBounds(tempLayer.getBounds(), {
-        padding: [50, 50],
+        paddingTopLeft: isMobile ? [20, 20] : [400, 50],
+        paddingBottomRight: isMobile ? [20, 20] : [460, 50],
         maxZoom: 14,
         animate: true,
         duration: 0.8
@@ -156,9 +198,9 @@ export class AppComponent implements OnInit, AfterViewInit {
     this.geoJsonLayer.eachLayer((layer: any) => {
       if (layer.feature && layer.feature.properties && layer.feature.properties.id === id) {
         layer.setStyle({
-          weight: 2.5,
+          weight: 3.5,
           color: this.isDarkMode ? '#00f2fe' : '#2951f2',
-          fillOpacity: 0.6
+          fillOpacity: 0.55
         });
         layer.bringToFront();
       } else {
@@ -215,11 +257,14 @@ export class AppComponent implements OnInit, AfterViewInit {
         layer.on({
           mouseover: (e: any) => {
             const l = e.target;
-            l.setStyle({
-              fillOpacity: 0.5,
-              color: this.isDarkMode ? '#4facfe' : '#2951f2',
-              weight: 2
-            });
+            const isSelected = this.selectedNeighborhood && this.selectedNeighborhood.id === feature.properties.id;
+            if (!isSelected) {
+              l.setStyle({
+                fillOpacity: 0.5,
+                color: this.isDarkMode ? '#e06e5a' : '#d95b43', // Accent color for hover
+                weight: 2
+              });
+            }
           },
           mouseout: (e: any) => {
             const l = e.target;
@@ -227,9 +272,9 @@ export class AppComponent implements OnInit, AfterViewInit {
               this.geoJsonLayer.resetStyle(l);
             } else {
               l.setStyle({
-                weight: 2.5,
-                color: this.isDarkMode ? '#00f2fe' : '#2951f2',
-                fillOpacity: 0.6
+                weight: 3.5,
+                color: this.isDarkMode ? '#00f2fe' : '#2951f2', // Selected color
+                fillOpacity: 0.55
               });
             }
           },

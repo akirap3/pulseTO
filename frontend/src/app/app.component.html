@@ -31,14 +31,32 @@
   <!-- Main Grid Layout -->
   <div class="dashboard-grid">
     
-    <!-- LEFT PANEL: Sliders & Rankings -->
+    <!-- LEFT PANEL: Sliders & Rankings (Combined into a compact controller) -->
     <aside class="panel-left">
-      <!-- Weight Config Card (Double Bezel) -->
-      <div class="outer-shell config-card">
+      <div class="outer-shell control-card">
         <div class="inner-core">
-          <h2 class="section-title">Priority Weights</h2>
-          <p class="section-desc">Adjust priority levels to customize safety & liveability rankings.</p>
+          <h2 class="section-title">pulseTO Controller</h2>
+          <p class="section-desc">Adjust priority weights and choose a neighborhood.</p>
           
+          <!-- Neighborhood Select Dropdown -->
+          <div class="dropdown-group">
+            <div class="slider-header" style="margin-bottom: 6px;">
+              <span class="slider-label">Select Neighborhood</span>
+              <span class="badge" style="font-size: 7px; padding: 2px 5px;">{{neighborhoods.length}} Areas</span>
+            </div>
+            <div class="custom-select-wrapper">
+              <select class="custom-select" [ngModel]="selectedNeighborhood?.id" (ngModelChange)="onNeighborhoodSelect($event)">
+                <option [value]="null">-- Select Neighborhood --</option>
+                <option *ngFor="let item of neighborhoods" [value]="item.id">
+                  #{{item.number}} {{item.name}} (Score: {{item.customOverallScore}})
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <div class="control-divider"></div>
+          
+          <!-- Priority Weights -->
           <div class="sliders-list">
             <div class="slider-group">
               <div class="slider-header">
@@ -74,43 +92,6 @@
           </div>
         </div>
       </div>
-
-      <!-- Rankings List Card (Double Bezel) -->
-      <div class="outer-shell list-card">
-        <div class="inner-core">
-          <div class="list-header">
-            <h2 class="section-title">Neighborhoods</h2>
-            <span class="badge">{{filteredNeighborhoods.length}} Areas</span>
-          </div>
-          
-          <div class="search-box">
-            <input type="text" placeholder="Search neighborhood..." [(ngModel)]="searchTerm" (input)="applyFilter()" class="search-input">
-          </div>
-
-          <div class="list-container" [class.loading-fade]="loading">
-            <div *ngIf="loading && filteredNeighborhoods.length === 0" class="spinner-container">
-              <div class="spinner"></div>
-            </div>
-            
-            <div *ngFor="let item of filteredNeighborhoods" 
-                 class="ranking-item haptic-interactive" 
-                 [class.active]="selectedNeighborhood?.id === item.id"
-                 (click)="selectNeighborhood(item.id)">
-              <div class="ranking-info">
-                <span class="ranking-name">{{item.name}}</span>
-                <span class="ranking-num">#{{item.number}}</span>
-              </div>
-              <div class="ranking-score-badge" [ngClass]="getScoreColorClass(item.customOverallScore)">
-                {{item.customOverallScore}}
-              </div>
-            </div>
-
-            <div *ngIf="filteredNeighborhoods.length === 0 && !loading" class="empty-state">
-              No neighborhoods match search.
-            </div>
-          </div>
-        </div>
-      </div>
     </aside>
 
     <!-- CENTER PANEL: Map -->
@@ -135,32 +116,28 @@
     </main>
 
     <!-- RIGHT PANEL: Detailed Dashboard Cards -->
-    <section class="panel-right">
-      <div *ngIf="!selectedNeighborhood" class="outer-shell select-empty-card">
-        <div class="inner-core">
-          <div class="empty-icon-pulse" style="margin: 0 auto 16px auto;">
-            <svg viewBox="0 0 24 24" width="30" height="30" stroke="currentColor" stroke-width="1.5" fill="none">
-              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
-            </svg>
-          </div>
-          <h3>Select a Neighborhood</h3>
-          <p style="margin-top: 10px;">Click on any region on the map or select from the list to view granular safety metrics, housing costs, school info, and AI-powered recommendations.</p>
-        </div>
-      </div>
-
-      <div *ngIf="selectedNeighborhood" class="detail-container" [class.loading-fade]="loadingDetail">
+    <section class="panel-right" [class.open]="selectedNeighborhood !== null">
+      <div *ngIf="activeDetailNeighborhood" class="detail-container" [class.loading-fade]="loadingDetail">
         
         <!-- Score Overview Card (Double Bezel) -->
         <div class="outer-shell detail-card main-detail-card">
           <div class="inner-core">
             <div class="detail-header">
               <div>
-                <h2 class="detail-title">{{selectedNeighborhood.name}}</h2>
-                <span class="detail-subtitle">Planning Area #{{selectedNeighborhood.number}}</span>
+                <h2 class="detail-title">{{activeDetailNeighborhood.name}}</h2>
+                <span class="detail-subtitle">Planning Area #{{activeDetailNeighborhood.number}}</span>
               </div>
-              <div class="overall-score-circle">
-                <span class="score-circle-val">{{selectedNeighborhood.overallScore}}</span>
-                <span class="score-circle-lbl">Overall</span>
+              <div class="detail-header-actions">
+                <div class="overall-score-circle">
+                  <span class="score-circle-val">{{activeDetailNeighborhood.overallScore}}</span>
+                  <span class="score-circle-lbl">Overall</span>
+                </div>
+                <button class="close-detail-btn haptic-interactive" (click)="closeDetail()" title="Close Details">
+                  <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" fill="none">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
               </div>
             </div>
 
@@ -171,40 +148,40 @@
               <div class="bar-group">
                 <div class="bar-header">
                   <span>Safety</span>
-                  <span class="bar-val" style="color:var(--color-safety)">{{selectedNeighborhood.safetyScore}}/100</span>
+                  <span class="bar-val" style="color:var(--text-safety)">{{activeDetailNeighborhood.safetyScore}}/100</span>
                 </div>
                 <div class="progress-track">
-                  <div class="progress-fill" [style.width.%]="selectedNeighborhood.safetyScore" style="background:var(--color-safety)"></div>
+                  <div class="progress-fill" [style.width.%]="activeDetailNeighborhood.safetyScore" style="background:var(--color-safety)"></div>
                 </div>
               </div>
 
               <div class="bar-group">
                 <div class="bar-header">
                   <span>Transit & Mobility</span>
-                  <span class="bar-val" style="color:var(--color-transit)">{{selectedNeighborhood.transitScore}}/100</span>
+                  <span class="bar-val" style="color:var(--text-transit)">{{activeDetailNeighborhood.transitScore}}/100</span>
                 </div>
                 <div class="progress-track">
-                  <div class="progress-fill" [style.width.%]="selectedNeighborhood.transitScore" style="background:var(--color-transit)"></div>
+                  <div class="progress-fill" [style.width.%]="activeDetailNeighborhood.transitScore" style="background:var(--color-transit)"></div>
                 </div>
               </div>
 
               <div class="bar-group">
                 <div class="bar-header">
                   <span>Education</span>
-                  <span class="bar-val" style="color:var(--color-education)">{{selectedNeighborhood.educationScore}}/100</span>
+                  <span class="bar-val" style="color:var(--text-education)">{{activeDetailNeighborhood.educationScore}}/100</span>
                 </div>
                 <div class="progress-track">
-                  <div class="progress-fill" [style.width.%]="selectedNeighborhood.educationScore" style="background:var(--color-education)"></div>
+                  <div class="progress-fill" [style.width.%]="activeDetailNeighborhood.educationScore" style="background:var(--color-education)"></div>
                 </div>
               </div>
 
               <div class="bar-group">
                 <div class="bar-header">
                   <span>Life Skills & Amenities</span>
-                  <span class="bar-val" style="color:var(--color-life-skills)">{{selectedNeighborhood.lifeSkillsScore}}/100</span>
+                  <span class="bar-val" style="color:var(--text-life-skills)">{{activeDetailNeighborhood.lifeSkillsScore}}/100</span>
                 </div>
                 <div class="progress-track">
-                  <div class="progress-fill" [style.width.%]="selectedNeighborhood.lifeSkillsScore" style="background:var(--color-life-skills)"></div>
+                  <div class="progress-fill" [style.width.%]="activeDetailNeighborhood.lifeSkillsScore" style="background:var(--color-life-skills)"></div>
                 </div>
               </div>
             </div>
@@ -219,15 +196,15 @@
               <!-- Bento layout: Population spans 2 columns, others span 1 -->
               <div class="bento-item bento-span-2">
                 <span class="bento-lbl">Population</span>
-                <span class="bento-val">{{selectedNeighborhood.population | number}}</span>
+                <span class="bento-val">{{activeDetailNeighborhood.population | number}}</span>
               </div>
               <div class="bento-item bento-span-1">
                 <span class="bento-lbl">Avg Income</span>
-                <span class="bento-val">${{selectedNeighborhood.averageIncome | number}}</span>
+                <span class="bento-val">${{activeDetailNeighborhood.averageIncome | number}}</span>
               </div>
               <div class="bento-item bento-span-1">
                 <span class="bento-lbl">Avg Rent</span>
-                <span class="bento-val">${{selectedNeighborhood.averageRent | number}}</span>
+                <span class="bento-val">${{activeDetailNeighborhood.averageRent | number}}</span>
               </div>
             </div>
           </div>
@@ -242,16 +219,16 @@
               </svg>
               AI Liveability Analysis
             </h3>
-            <p class="ai-text">{{selectedNeighborhood.aiSummary}}</p>
+            <p class="ai-text">{{activeDetailNeighborhood.aiSummary}}</p>
           </div>
         </div>
 
         <!-- Crime Statistics Breakdown (Double Bezel) -->
-        <div class="outer-shell detail-card crime-card" *ngIf="selectedNeighborhood.crimeStatistics && selectedNeighborhood.crimeStatistics.length > 0">
+        <div class="outer-shell detail-card crime-card" *ngIf="activeDetailNeighborhood.crimeStatistics && activeDetailNeighborhood.crimeStatistics.length > 0">
           <div class="inner-core">
             <h3 class="card-subsection-title">Safety Metric details (Rates/100k)</h3>
             <div class="crime-list">
-              <div *ngFor="let crime of selectedNeighborhood.crimeStatistics" class="crime-item">
+              <div *ngFor="let crime of activeDetailNeighborhood.crimeStatistics" class="crime-item">
                 <div class="crime-info-row">
                   <span class="crime-type">{{crime.crimeType}}</span>
                   <span class="crime-rate">{{crime.ratePer100k | number:'1.0-1'}} / 100k</span>
@@ -265,11 +242,11 @@
         </div>
 
         <!-- Local Assets & Amenities (Double Bezel) -->
-        <div class="outer-shell detail-card amenity-card" *ngIf="selectedNeighborhood.amenities && selectedNeighborhood.amenities.length > 0">
+        <div class="outer-shell detail-card amenity-card" *ngIf="activeDetailNeighborhood.amenities && activeDetailNeighborhood.amenities.length > 0">
           <div class="inner-core">
             <h3 class="card-subsection-title">Local Assets & Amenities</h3>
             <div class="amenities-tags">
-              <span *ngFor="let am of selectedNeighborhood.amenities" class="amenity-tag" [attr.data-type]="am.type">
+              <span *ngFor="let am of activeDetailNeighborhood.amenities" class="amenity-tag" [attr.data-type]="am.type">
                 <span class="amenity-dot"></span>
                 {{am.name}}
               </span>
